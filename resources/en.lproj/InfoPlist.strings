@@ -1,0 +1,2 @@
+NSLocationUsageDescription = "Reads the name of the connected Wi‑Fi to apply its speed limit.";
+NSLocationWhenInUseUsageDescription = "Reads the name of the connected Wi‑Fi to apply its speed limit.";

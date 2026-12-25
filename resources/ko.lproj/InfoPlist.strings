@@ -1,0 +1,2 @@
+NSLocationUsageDescription = "연결된 Wi‑Fi 이름을 확인해 Wi‑Fi별 속도 제한을 적용합니다.";
+NSLocationWhenInUseUsageDescription = "연결된 Wi‑Fi 이름을 확인해 Wi‑Fi별 속도 제한을 적용합니다.";

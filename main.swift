@@ -31,8 +31,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, CLL
         popover.contentViewController = content
 
         model.onEdit = { [weak self] in self?.scheduleWrite() }
-        appliedChange = model.$applied.sink { [weak self] applied in
-            self?.statusItem.button?.title = applied.map { "Wi‑Fi ↓\(rateText($0.down))" } ?? "Wi‑Fi 제한"
+        appliedChange = model.$applied.combineLatest(model.$language).sink { [weak self] applied, language in
+            self?.statusItem.button?.title = applied.map { "Wi‑Fi ↓\(rateText($0.down))" }
+                ?? language.text("Wi‑Fi 제한", "Wi‑Fi Limit")
         }
 
         locationManager.delegate = self
@@ -64,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, CLL
     func popoverDidClose(_ notification: Notification) {
         liveUpdate?.invalidate()
         liveUpdate = nil
+        model.select(model.ssid)
     }
 
     @objc private func togglePopover() {
@@ -110,7 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, CLL
     }
 
     private func writeState() {
-        try? model.limit.stateLine.write(to: stateFile, atomically: true, encoding: .utf8)
+        try? model.active.stateLine.write(to: stateFile, atomically: true, encoding: .utf8)
     }
 
     private func refresh() {
@@ -119,7 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, CLL
         writeState()
         readApplied()
         let applied = model.applied.map { "\($0.down)/\($0.up)" } ?? "off"
-        try? "location=\(locationManager.authorizationStatus.rawValue) ssid=\(model.ssid ?? "(nil)") desired=\(model.limit.stateLine.dropLast()) applied=\(applied)\n"
+        try? "location=\(locationManager.authorizationStatus.rawValue) ssid=\(model.ssid ?? "(nil)") desired=\(model.active.stateLine.dropLast()) applied=\(applied)\n"
             .write(to: diagnosticFile, atomically: true, encoding: .utf8)
     }
 }

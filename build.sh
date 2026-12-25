@@ -26,6 +26,7 @@ for template in templates/*; do
 done
 chmod +x build/*.sh build/read-state.py
 mv build/Info.plist "$app/Contents/"
+ditto resources "$app/Contents/Resources"
 swiftc -O main.swift Throttle.swift -o "$app/Contents/MacOS/$APP_NAME" & app_build=$!
 swiftc tests/main.swift Throttle.swift -o build/tests & test_build=$!
 wait $app_build

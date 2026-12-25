@@ -21,8 +21,22 @@ func rateText(_ kbit: Int) -> String {
     return String(format: mbit < 10 ? "%.1f Mbps" : "%.0f Mbps", mbit)
 }
 
+enum Language: String, CaseIterable {
+    case system, korean = "ko", english = "en"
+
+    func text(_ korean: String, _ english: String) -> String {
+        let useKorean = self == .korean
+            || (self == .system && Locale.preferredLanguages.first?.hasPrefix("ko") == true)
+        return useKorean ? korean : english
+    }
+}
+
 final class ThrottleModel: ObservableObject {
+    @Published private(set) var language: Language
     @Published private(set) var ssid: String?
+    @Published private(set) var editing: String?
+    @Published var adding = false
+    @Published var draft = ""
     @Published private(set) var limit = Limit.initial
     @Published private(set) var applied: Limit?
     @Published private(set) var downNow = 0
@@ -32,19 +46,63 @@ final class ThrottleModel: ObservableObject {
     private let defaults: UserDefaults
     private var lastSample: (time: Date, received: UInt32, sent: UInt32)?
 
-    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        language = defaults.string(forKey: "language").flatMap(Language.init) ?? .system
+    }
+
+    func setLanguage(_ language: Language) {
+        self.language = language
+        defaults.set(language.rawValue, forKey: "language")
+    }
+
+    func t(_ korean: String, _ english: String) -> String { language.text(korean, english) }
+
+    // The limit for the connected network. `limit` belongs to the network being edited.
+    var active: Limit { ssid.map(load) ?? Limit(enabled: false, down: limit.down, up: limit.up) }
+    var isEditingConnected: Bool { editing == ssid }
+    var savedNetworks: [String] { (defaults.dictionary(forKey: "networks") ?? [:]).keys.sorted() }
 
     func connect(to newSSID: String?) {
-        if ssid != newSSID { ssid = newSSID }
-        let stored = newSSID.map(load) ?? Limit(enabled: false, down: limit.down, up: limit.up)
+        if ssid != newSSID {
+            if isEditingConnected { editing = newSSID }
+            ssid = newSSID
+        }
+        reload()
+    }
+
+    func select(_ network: String?) {
+        editing = network
+        adding = false
+        reload()
+    }
+
+    func add(_ name: String) {
+        // An SSID is 1 to 32 bytes, and its spaces are significant.
+        guard (1...32).contains(name.utf8.count) else { return }
+        select(name)
+        edit { $0.enabled = true }
+        draft = ""
+    }
+
+    func remove(_ network: String) {
+        var networks = defaults.dictionary(forKey: "networks") ?? [:]
+        networks[network] = nil
+        defaults.set(networks, forKey: "networks")
+        select(ssid)
+        onEdit()
+    }
+
+    private func reload() {
+        let stored = editing.map(load) ?? Limit(enabled: false, down: limit.down, up: limit.up)
         if limit != stored { limit = stored }
     }
 
     func edit(_ change: (inout Limit) -> Void) {
-        guard let ssid else { return }
+        guard let editing else { return }
         change(&limit)
         var networks = defaults.dictionary(forKey: "networks") ?? [:]
-        networks[ssid] = [limit.enabled ? 1 : 0, limit.down, limit.up]
+        networks[editing] = [limit.enabled ? 1 : 0, limit.down, limit.up]
         defaults.set(networks, forKey: "networks")
         onEdit()
     }
@@ -95,9 +153,10 @@ final class ThrottleModel: ObservableObject {
     }
 
     var status: String {
-        guard ssid != nil else { return "Wi‑Fi 이름을 읽을 수 없어 제한하지 않음" }
-        if limit.enabled { return applied == limit ? "제한 적용됨" : "적용 중…" }
-        return applied == nil ? "제한 없음" : "해제 중…"
+        guard editing != nil else { return t("Wi‑Fi 이름을 읽을 수 없어 제한하지 않음", "Can’t read the Wi‑Fi name, not limited") }
+        if !isEditingConnected { return limit.enabled ? t("연결되면 제한 적용", "Limited when connected") : t("연결돼도 제한하지 않음", "Not limited when connected") }
+        if limit.enabled { return applied == limit ? t("제한 적용됨", "Limit on") : t("적용 중…", "Applying…") }
+        return applied == nil ? t("제한 없음", "No limit") : t("해제 중…", "Removing…")
     }
 }
 
@@ -113,17 +172,25 @@ struct ThrottleView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(model.ssid ?? "Wi‑Fi 연결 안 됨").font(.headline).lineLimit(1)
+                    networkMenu
                     Text(model.status).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Toggle("속도 제한", isOn: Binding(get: { model.limit.enabled },
+                Toggle(model.t("속도 제한", "Speed limit"), isOn: Binding(get: { model.limit.enabled },
                                               set: { on in model.edit { $0.enabled = on } }))
-                    .toggleStyle(.switch).labelsHidden()
+                    .toggleStyle(.switch).labelsHidden().disabled(model.editing == nil)
+            }
+            if model.adding {
+                HStack {
+                    TextField(model.t("Wi‑Fi 이름", "Wi‑Fi name"), text: $model.draft).onSubmit { model.add(model.draft) }
+                    Button(model.t("추가", "Add")) { model.add(model.draft) }
+                        .disabled(!(1...32).contains(model.draft.utf8.count))
+                    Button(model.t("취소", "Cancel")) { model.adding = false }
+                }
             }
             Group {
-                row("다운로드", "arrow.down", now: model.downNow, \.down)
-                row("업로드", "arrow.up", now: model.upNow, \.up)
+                row(model.t("다운로드", "Download"), "arrow.down", now: model.downNow, \.down)
+                row(model.t("업로드", "Upload"), "arrow.up", now: model.upNow, \.up)
                 HStack {
                     ForEach(presets, id: \.name) { preset in
                         Button(preset.name) {
@@ -135,14 +202,54 @@ struct ThrottleView: View {
             }
             Divider()
             HStack {
-                Text(String(format: "계속 최대로 쓰면 시간당 약 %.1fGB", model.limit.gigabytesPerHour))
+                Text(String(format: model.t("계속 최대로 쓰면 시간당 약 %.1fGB", "About %.1f GB per hour at full speed"), model.limit.gigabytesPerHour))
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Button("종료", action: quit).controlSize(.small)
+                Menu {
+                    ForEach(Language.allCases, id: \.self) { language in
+                        Button { model.setLanguage(language) } label: {
+                            if model.language == language { Image(systemName: "checkmark") }
+                            Text(name(of: language))
+                        }
+                    }
+                } label: {
+                    Image(systemName: "globe")
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .accessibilityLabel(model.t("언어", "Language"))
+                Button(model.t("종료", "Quit"), action: quit).controlSize(.small)
             }
         }
         .padding(16)
         .frame(width: 320)
+    }
+
+    private func name(of language: Language) -> String {
+        switch language {
+        case .system: model.t("시스템 언어", "System language")
+        case .korean: "한국어"
+        case .english: "English"
+        }
+    }
+
+    private var networkMenu: some View {
+        Menu {
+            if let ssid = model.ssid { Button(model.t("\(ssid) (연결됨)", "\(ssid) (connected)")) { model.select(ssid) } }
+            ForEach(model.savedNetworks.filter { $0 != model.ssid }, id: \.self) { name in
+                Button(name) { model.select(name) }
+            }
+            Divider()
+            Button(model.t("다른 Wi‑Fi 추가…", "Add another Wi‑Fi…")) { model.adding = true }
+            if let editing = model.editing, model.savedNetworks.contains(editing) {
+                Button(model.t("「\(editing)」 설정 삭제", "Delete settings for “\(editing)”")) { model.remove(editing) }
+            }
+        } label: {
+            Text(model.editing ?? model.t("Wi‑Fi 연결 안 됨", "Wi‑Fi not connected")).font(.headline).lineLimit(1)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .accessibilityLabel(model.t("설정할 Wi‑Fi", "Wi‑Fi to set up"))
     }
 
     private func row(_ title: String, _ icon: String, now: Int, _ key: WritableKeyPath<Limit, Int>) -> some View {
@@ -162,8 +269,10 @@ struct ThrottleView: View {
                     if Int(rate) != model.limit[keyPath: key] { model.edit { $0[keyPath: key] = Int(rate) } }
                 }), in: log10(Limit.range.lowerBound)...log10(Limit.range.upperBound))
                 .accessibilityLabel(title)
-            Text("현재 사용 \(rateText(now))").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            if model.isEditingConnected {
+                Text(model.t("현재 사용 \(rateText(now))", "Now using \(rateText(now))")).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            }
         }
-        .disabled(model.ssid == nil)
+        .disabled(model.editing == nil)
     }
 }
