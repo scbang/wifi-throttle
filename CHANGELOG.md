@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.0
+
+- Homebrew로 설치할 수 있다.
+- `wifi-throttle setup`과 `wifi-throttle remove` 명령을 추가했다.
+
 ## 2.1.0
 
 - 연결되지 않은 Wi‑Fi도 이름으로 추가해 미리 설정할 수 있다. 저장된 Wi‑Fi를 골라 고치거나 지울 수 있다.

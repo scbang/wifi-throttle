@@ -22,6 +22,21 @@ jobs:
           ./build.sh
       - run: plutil -lint build/*.plist build/*.app/Contents/Info.plist
       - run: codesign --verify --deep --strict build/*.app
+      - name: Install and remove
+        run: |
+          support="/Library/Application Support/WiFiThrottle"
+          build/wifi-throttle.sh setup
+          sleep 8
+          test "$(cat "$support/applied")" = off
+          sudo launchctl print system/io.github.wifi-throttle.WiFiThrottle.root >/dev/null
+          launchctl print "gui/$(id -u)/io.github.wifi-throttle.WiFiThrottle" | grep 'state = running'
+          build/wifi-throttle.sh remove
+          sleep 2
+          test ! -e "$support"
+          test ! -e /Applications/WiFiThrottle.app
+          for job in system/io.github.wifi-throttle.WiFiThrottle.root "gui/$(id -u)/io.github.wifi-throttle.WiFiThrottle"; do
+            if sudo launchctl print "$job" >/dev/null 2>&1; then echo "$job is still loaded"; exit 1; fi
+          done
 
   release:
     needs: test

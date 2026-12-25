@@ -15,6 +15,15 @@ macOS 메뉴바에서 지금 연결된 Wi‑Fi의 다운로드·업로드 속도
 
 ## 설치
 
+```sh
+brew install scbang/tap/wifi-throttle
+wifi-throttle setup
+```
+
+`setup`은 앱과 관리자 권한으로 도는 데몬을 설치하며 암호를 묻는다. `brew upgrade` 뒤에도 한 번 더 실행한다. 지울 때는 `wifi-throttle remove`를 먼저 실행하고 `brew uninstall wifi-throttle`을 한다.
+
+### 소스에서 설치
+
 macOS 14 이상과 Xcode Command Line Tools가 필요하다.
 
 ```sh
@@ -30,7 +39,7 @@ cp config.example config.local
 
 이미 설치한 뒤에 이 값을 바꾸려면 먼저 제거한다. Wi‑Fi 이름과 속도는 소스가 아니라 앱의 사용자 설정(UserDefaults)에 저장된다.
 
-Wi‑Fi 이름을 읽으려면 위치 서비스 권한을 허용해야 한다. 제거는 `sudo ./build/uninstall.sh`로 한다.
+Wi‑Fi 이름을 읽으려면 위치 서비스 권한을 허용해야 한다. 제거는 `./build/wifi-throttle.sh remove`로 한다.
 
 ## 동작 방식
 
