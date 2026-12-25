@@ -1,0 +1,2 @@
+dummynet in quick on @INTERFACE@ all pipe 59712
+dummynet out quick on @INTERFACE@ all pipe 59713

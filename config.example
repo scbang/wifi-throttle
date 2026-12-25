@@ -1,0 +1,7 @@
+# Letters and digits only. Also names /Library/Application Support/<APP_NAME>.
+APP_NAME=WiFiThrottle
+BUNDLE_ID=io.github.wifi-throttle.WiFiThrottle
+# Names the pf anchor and the runtime directory.
+SLUG=wifi-throttle
+# Empty means detect the Wi-Fi interface.
+INTERFACE=
