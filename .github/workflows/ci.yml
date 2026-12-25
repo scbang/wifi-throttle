@@ -32,7 +32,9 @@ jobs:
           ! grep -rq '@[A-Z_]*@' "$support" || exit 1
           sleep 8
           test "$(cat "$support/applied")" = off
-          sudo launchctl print system/io.github.wifi-throttle.WiFiThrottle.root >/dev/null
+          # Only a tick creates this directory; setup itself writes 'applied'.
+          sudo test -d /private/var/run/wifi-throttle
+          sudo launchctl print system/io.github.wifi-throttle.WiFiThrottle.root | grep 'runs = 1$'
           launchctl print "gui/$(id -u)/io.github.wifi-throttle.WiFiThrottle" | grep 'state = running'
           build/wifi-throttle.sh remove
           sleep 2

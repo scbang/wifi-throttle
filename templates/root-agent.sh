@@ -14,6 +14,25 @@ failure_file="$runtime/last-failure"
 last_pipe_config_file="$runtime/last-pipe-config"
 rates_file="$runtime/rates"
 
+# launchd reports every job exit to the background-item database, and an open
+# Login Items settings pane can leak launchd ports on those reports until macOS
+# panics. Stay resident instead of being relaunched on a timer.
+if [[ "${1:-}" == --loop ]]; then
+    zmodload zsh/stat zsh/zselect
+    state="$support/user-state/state"
+    while true; do
+        seen=()
+        zstat -A seen +inode "$state" 2>/dev/null || true
+        "$0" || true
+        for half_second in {1..10}; do
+            zselect -t 50 || true
+            current=()
+            zstat -A current +inode "$state" 2>/dev/null || true
+            [[ "${current[*]}" == "${seen[*]}" ]] || break
+        done
+    done
+fi
+
 mkdir -p "$runtime"
 chmod 700 "$runtime"
 
