@@ -20,6 +20,12 @@ daemon='/Library/LaunchDaemons/@BUNDLE_ID@.root.plist'
 for name in root-agent.sh read-state.py rules.pf agent.plist daemon.plist; do
     [[ ! -L "$stage/$name" ]]
 done
+interface=$(<"$stage/interface")
+if [[ -z "$interface" ]]; then
+    interface=$(/usr/sbin/networksetup -listallhardwareports | /usr/bin/awk '/^Hardware Port: Wi-Fi$/ { getline; print $2 }')
+fi
+[[ "$interface" =~ '^en[0-9]+$' ]] || { print -u2 'no Wi-Fi interface found'; exit 1; }
+/usr/bin/sed -i '' "s/@INTERFACE@/$interface/g" "$stage/root-agent.sh" "$stage/rules.pf"
 /usr/bin/codesign --verify --deep --strict "$stage/@APP_NAME@.app"
 
 /bin/launchctl bootout gui/$uid/@BUNDLE_ID@ 2>/dev/null || true

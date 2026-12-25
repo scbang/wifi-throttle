@@ -7,12 +7,9 @@ cd "${0:A:h}"
 config=config.example
 [[ -f config.local ]] && config=config.local
 source "./$config"
-if [[ -z "$INTERFACE" ]]; then
-    INTERFACE=$(networksetup -listallhardwareports | awk '/^Hardware Port: Wi-Fi$/ { getline; print $2 }')
-fi
 # These values are substituted into scripts that run as root.
 [[ "$APP_NAME" =~ '^[A-Za-z0-9]+$' && "$BUNDLE_ID" =~ '^[A-Za-z0-9.-]+$' &&
-   "$SLUG" =~ '^[a-z0-9-]+$' && "$INTERFACE" =~ '^en[0-9]+$' ]] || {
+   "$SLUG" =~ '^[a-z0-9-]+$' && "$INTERFACE" =~ '^(en[0-9]+)?$' ]] || {
     print -u2 "invalid value in $config"
     exit 1
 }
@@ -22,9 +19,10 @@ app="build/$APP_NAME.app"
 mkdir -p "$app/Contents/MacOS"
 for template in templates/*; do
     sed -e "s/@APP_NAME@/$APP_NAME/g" -e "s/@BUNDLE_ID@/$BUNDLE_ID/g" \
-        -e "s/@SLUG@/$SLUG/g" -e "s/@INTERFACE@/$INTERFACE/g" "$template" > "build/${template:t}"
+        -e "s/@SLUG@/$SLUG/g" "$template" > "build/${template:t}"
 done
 chmod +x build/*.sh build/read-state.py
+print -r -- "$INTERFACE" > build/interface
 mv build/Info.plist "$app/Contents/"
 ditto resources "$app/Contents/Resources"
 swiftc -O main.swift Throttle.swift -o "$app/Contents/MacOS/$APP_NAME" & app_build=$!

@@ -17,15 +17,19 @@ jobs:
       - run: for f in *.sh templates/*.sh; do zsh -n "$f"; done
       - name: Build and test
         run: |
-          # Runners have no Wi-Fi hardware to detect.
-          sed 's/^INTERFACE=$/INTERFACE=en0/' config.example > config.local
           ./build.sh
       - run: plutil -lint build/*.plist build/*.app/Contents/Info.plist
       - run: codesign --verify --deep --strict build/*.app
       - name: Install and remove
         run: |
           support="/Library/Application Support/WiFiThrottle"
+          # Runners have no Wi-Fi hardware to detect.
+          if build/wifi-throttle.sh setup; then echo "setup must fail without Wi-Fi"; exit 1; fi
+          test ! -e "$support"
+          echo en0 > build/interface
           build/wifi-throttle.sh setup
+          grep -q 'on en0 all pipe' "$support/rules.pf"
+          ! grep -rq '@[A-Z_]*@' "$support" || exit 1
           sleep 8
           test "$(cat "$support/applied")" = off
           sudo launchctl print system/io.github.wifi-throttle.WiFiThrottle.root >/dev/null

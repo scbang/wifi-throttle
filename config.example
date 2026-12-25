@@ -3,5 +3,5 @@ APP_NAME=WiFiThrottle
 BUNDLE_ID=io.github.wifi-throttle.WiFiThrottle
 # Names the pf anchor and the runtime directory.
 SLUG=wifi-throttle
-# Empty means detect the Wi-Fi interface.
+# Empty means detect the Wi-Fi interface during installation.
 INTERFACE=
